@@ -28,7 +28,7 @@ public class CommonsCsvFileParser implements CsvFileParser {
 			.setQuote('"')
 			.setCommentMarker((Character) null)
 			.setIgnoreEmptyLines(true)
-			.setIgnoreSurroundingSpaces(false)
+			.setIgnoreSurroundingSpaces(true)
 			.setSkipHeaderRecord(false)
 			.get();
 	private static final char BOM = '\ufeff';
