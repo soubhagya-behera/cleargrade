@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
 import java.util.List;
 
+import dev.cleargrade.application.exception.CsvFailureCode;
 import dev.cleargrade.application.model.ParsedCsv;
 import dev.cleargrade.application.port.in.CsvFileParser;
 import org.junit.jupiter.api.Test;
@@ -119,6 +121,67 @@ class CommonsCsvFileParserTest {
 		assertTrue(parsed.fatalFailure().isEmpty());
 		assertEquals(1, parsed.rows().size());
 		assertEquals(3, parsed.rows().get(0).physicalLine());
+	}
+
+	@Test
+	void invalidZeroFFByteInMiddleIsFatalInvalidEncoding() {
+		byte[] content = concatenate(
+				(HEADER + "\nSTU001,Alice ").getBytes(StandardCharsets.UTF_8),
+				concatenate(new byte[] { (byte) 0xFF },
+						(" Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n")
+								.getBytes(StandardCharsets.UTF_8)));
+		assertInvalidEncoding(content);
+	}
+
+	@Test
+	void truncatedMultibyteSequenceIsFatalInvalidEncoding() {
+		byte[] content = concatenate(
+				(HEADER + "\nSTU001,Alice ").getBytes(StandardCharsets.UTF_8),
+				concatenate(new byte[] { (byte) 0xC3 },
+						(" Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n")
+								.getBytes(StandardCharsets.UTF_8)));
+		assertInvalidEncoding(content);
+	}
+
+	@Test
+	void truncatedMultibyteSequenceAtEndOfInputIsFatalInvalidEncoding() {
+		byte[] content = concatenate(
+				(HEADER + "\nSTU001,Alice Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80")
+						.getBytes(StandardCharsets.UTF_8),
+				new byte[] { (byte) 0xC3 });
+		assertInvalidEncoding(content);
+	}
+
+	@Test
+	void invalidContinuationByteIsFatalInvalidEncoding() {
+		byte[] content = concatenate(
+				(HEADER + "\nSTU001,Alice ").getBytes(StandardCharsets.UTF_8),
+				concatenate(new byte[] { (byte) 0xC3, (byte) 0x28 },
+						(" Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n")
+								.getBytes(StandardCharsets.UTF_8)));
+		assertInvalidEncoding(content);
+	}
+
+	@Test
+	void validSupplementaryUnicodeCharactersRemainAccepted() {
+		String csv = HEADER + "\nSTU001,Alice \ud83d\ude00 Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertTrue(parsed.rows().get(0).fields().get("full_name").contains("\ud83d\ude00"));
+	}
+
+	private void assertInvalidEncoding(byte[] content) {
+		ParsedCsv parsed = parser.parse(content);
+		assertTrue(parsed.fatalFailure().isPresent());
+		assertEquals(CsvFailureCode.INVALID_ENCODING, parsed.fatalFailure().get().failureCode());
+		assertTrue(parsed.fatalFailure().get().cause() instanceof CharacterCodingException);
+		assertEquals(1, parsed.fatalFailure().get().physicalLine());
+		assertTrue(parsed.rows().isEmpty());
+		assertEquals("The file is not valid UTF-8 text", parsed.fatalFailure().get().safeMessage());
+		assertFalse(parsed.fatalFailure().get().safeMessage().contains("\ufffd"));
+		assertFalse(parsed.fatalFailure().get().safeMessage().contains("STU001"));
+		assertFalse(parsed.fatalFailure().get().safeMessage().contains("Alice"));
 	}
 
 	@Test

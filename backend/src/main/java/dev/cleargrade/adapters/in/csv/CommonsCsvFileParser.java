@@ -1,6 +1,9 @@
 package dev.cleargrade.adapters.in.csv;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,10 +40,20 @@ public class CommonsCsvFileParser implements CsvFileParser {
 	private static final String FATAL_HEADER_MESSAGE = "The CSV header contains a duplicate column";
 	private static final String FATAL_EMPTY_MESSAGE = "The CSV file is empty or has no header row";
 	private static final String FATAL_NO_DATA_MESSAGE = "The CSV file has a header but no data rows";
+	private static final String FATAL_ENCODING_MESSAGE = "The file is not valid UTF-8 text";
 
 	@Override
 	public ParsedCsv parse(byte[] content) {
-		String text = stripBom(new String(content, StandardCharsets.UTF_8));
+		String text;
+		try {
+			text = stripBom(StandardCharsets.UTF_8.newDecoder()
+					.onMalformedInput(CodingErrorAction.REPORT)
+					.onUnmappableCharacter(CodingErrorAction.REPORT)
+					.decode(ByteBuffer.wrap(content)).toString());
+		}
+		catch (CharacterCodingException error) {
+			return fatal(1, FATAL_ENCODING_MESSAGE, error, CsvFailureCode.INVALID_ENCODING);
+		}
 		PhysicalLineMap lineMap = new PhysicalLineMap(text);
 		List<ParsedCsv.Row> rows = new ArrayList<>();
 		Map<String, Integer> header = null;

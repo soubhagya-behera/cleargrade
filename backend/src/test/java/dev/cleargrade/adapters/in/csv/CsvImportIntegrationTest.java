@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import dev.cleargrade.application.exception.CsvFailureCode;
 import dev.cleargrade.application.exception.CsvImportException;
 import dev.cleargrade.application.exception.DigestConflictException;
 import dev.cleargrade.application.model.BatchImportResult;
@@ -139,6 +140,28 @@ class CsvImportIntegrationTest {
 		Integer partial = this.jdbc.queryForObject("SELECT COUNT(*) FROM import_batch "
 				+ "WHERE rows_read IS NOT NULL OR status = 'COMPLETED'", Integer.class);
 		assertEquals(0, partial);
+		assertNotNull(this.jdbc.queryForObject("SELECT finished_at FROM import_batch WHERE id = 1", OffsetDateTime.class));
+	}
+
+	@Test
+	void malformedUtf8DirectImportFailsBatchWithNoWrites() {
+		byte[] prefix = (HEADER + "\nSTU001,Alice ").getBytes(StandardCharsets.UTF_8);
+		byte[] suffix = (" Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n")
+				.getBytes(StandardCharsets.UTF_8);
+		byte[] content = new byte[prefix.length + 1 + suffix.length];
+		System.arraycopy(prefix, 0, content, 0, prefix.length);
+		content[prefix.length] = (byte) 0xFF;
+		System.arraycopy(suffix, 0, content, prefix.length + 1, suffix.length);
+
+		CsvImportException error = assertThrows(CsvImportException.class,
+				() -> this.applicationService.importFile(content, "malformed-utf8.csv"));
+
+		assertEquals(CsvFailureCode.INVALID_ENCODING, error.failureCode());
+		assertEquals("The file is not valid UTF-8 text", error.getMessage());
+		assertEquals("FAILED", statusOf(1L));
+		assertEquals(0, this.jdbc.queryForObject("SELECT COUNT(*) FROM student", Integer.class));
+		assertEquals(0, this.jdbc.queryForObject("SELECT COUNT(*) FROM import_row_error", Integer.class));
+		assertNull(this.jdbc.queryForObject("SELECT rows_read FROM import_batch WHERE id = 1", Integer.class));
 		assertNotNull(this.jdbc.queryForObject("SELECT finished_at FROM import_batch WHERE id = 1", OffsetDateTime.class));
 	}
 

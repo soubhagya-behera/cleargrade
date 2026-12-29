@@ -203,7 +203,7 @@ cleargrade/
 
 Parsing behaviour (derived from `reference/README.md` and the C-4 spike fixtures, never from sample-specific constants):
 
-- Explicit `CSVFormat` with comment markers disabled; UTF-8 decoded text with a leading BOM stripped **before** both the line map and parser are built.
+- Explicit `CSVFormat` with comment markers disabled; strictly UTF-8 decoded text (malformed input is reported as `400 INVALID_ENCODING` with the batch `FAILED`, never silently replaced) with a leading BOM stripped **before** both the line map and parser are built. UTF-8 validation is the parser's responsibility, after batch reservation — the web controller performs no separate encoding check.
 - Header-based mapping: order-insensitive, case-insensitive, surrounding spaces ignored, uniqueness checked; data rows compared against the **actual parsed header width** (I-01), not a fixed constant.
 - LF, CRLF, mixed endings, lone CR, quoted commas/newlines, supplementary Unicode and reordered/extra columns are preserved and mapped correctly.
 - Blank and all-empty physical lines are counted for line accuracy but excluded from imported/rejected counters and error occurrences.

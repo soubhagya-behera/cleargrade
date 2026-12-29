@@ -2,9 +2,6 @@ package dev.cleargrade.adapters.in.web;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
@@ -17,7 +14,6 @@ import dev.cleargrade.application.exception.CsvFailureCode;
 import dev.cleargrade.application.exception.CsvImportException;
 import dev.cleargrade.application.exception.DigestConflictException;
 import dev.cleargrade.application.exception.FileTooLargeException;
-import dev.cleargrade.application.exception.InvalidEncodingException;
 import dev.cleargrade.application.exception.InvalidFileTypeException;
 import dev.cleargrade.application.model.BatchImportResult;
 import dev.cleargrade.application.model.BatchSummary;
@@ -67,7 +63,6 @@ public class ImportController {
 	public ResponseEntity<ImportResponse> upload(@RequestParam("file") MultipartFile file) {
 		validate(file);
 		byte[] content = readBytes(file);
-		requireUtf8(content);
 		try {
 			BatchImportResult result = this.applicationService.importFile(content, sanitize(file.getOriginalFilename()));
 			return ResponseEntity.created(URI.create("/api/imports/" + result.batchId()))
@@ -149,18 +144,6 @@ public class ImportController {
 		}
 		catch (IOException error) {
 			throw new IllegalStateException("The uploaded file could not be read", error);
-		}
-	}
-
-	private static void requireUtf8(byte[] content) {
-		try {
-			StandardCharsets.UTF_8.newDecoder()
-					.onMalformedInput(CodingErrorAction.REPORT)
-					.onUnmappableCharacter(CodingErrorAction.REPORT)
-					.decode(ByteBuffer.wrap(content));
-		}
-		catch (CharacterCodingException error) {
-			throw new InvalidEncodingException();
 		}
 	}
 
