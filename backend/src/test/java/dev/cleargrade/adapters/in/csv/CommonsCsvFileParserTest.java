@@ -128,6 +128,82 @@ class CommonsCsvFileParserTest {
 		assertTrue(parsed.rows().get(0).wrongFieldCount());
 	}
 
+	@Test
+	void standardQuotedNameWithCommaIsParsedAsOneField() {
+		String csv = HEADER + "\nSTU001,\"Singh, Aarav\",alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("Singh, Aarav", parsed.rows().get(0).fields().get("full_name"));
+		assertEquals("alice@example.com", parsed.rows().get(0).fields().get("email"));
+	}
+
+	@Test
+	void spaceBeforeOpeningQuoteDoesNotSplitQuotedComma() {
+		String csv = HEADER + "\nSTU001, \"Singh, Aarav\",alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("Singh, Aarav", parsed.rows().get(0).fields().get("full_name"));
+		assertEquals("STU001", parsed.rows().get(0).fields().get("student_id"));
+		assertEquals("alice@example.com", parsed.rows().get(0).fields().get("email"));
+	}
+
+	@Test
+	void spacesAroundQuotedFieldAreIgnoredButValueIsParsed() {
+		String csv = HEADER + "\nSTU001, \"Singh, Aarav\" ,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("Singh, Aarav", parsed.rows().get(0).fields().get("full_name"));
+	}
+
+	@Test
+	void quotedNameWithInternalWhitespaceIsPreserved() {
+		String csv = HEADER + "\nSTU001,\"  Singh,  Aarav  \",alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("  Singh,  Aarav  ", parsed.rows().get(0).fields().get("full_name"));
+	}
+
+	@Test
+	void escapedQuoteInsideQuotedFieldIsPreserved() {
+		String csv = HEADER + "\nSTU001,\"O\"\"Brien\",alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("O\"Brien", parsed.rows().get(0).fields().get("full_name"));
+	}
+
+	@Test
+	void ordinaryUnquotedNameStillParsed() {
+		String csv = HEADER + "\nSTU001,Alice Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("Alice Smith", parsed.rows().get(0).fields().get("full_name"));
+	}
+
+	@Test
+	void multipleColumnsWithWhitespaceBeforeQuotedValuesAreParsed() {
+		String csv = HEADER + "\n \"STU001\", \"Singh, Aarav\", \"alice@example.com\",2001-01-01,9,A,80,80,80,80,80\n";
+		ParsedCsv parsed = parser.parse(csv.getBytes(StandardCharsets.UTF_8));
+		assertTrue(parsed.fatalFailure().isEmpty());
+		assertEquals(1, parsed.rows().size());
+		assertFalse(parsed.rows().get(0).wrongFieldCount());
+		assertEquals("STU001", parsed.rows().get(0).fields().get("student_id"));
+		assertEquals("Singh, Aarav", parsed.rows().get(0).fields().get("full_name"));
+		assertEquals("alice@example.com", parsed.rows().get(0).fields().get("email"));
+		assertEquals("2001-01-01", parsed.rows().get(0).fields().get("date_of_birth"));
+	}
+
 	private List<Integer> lines(String name) throws Exception {
 		return parser.parse(resource(name)).rows().stream().map(ParsedCsv.Row::physicalLine).toList();
 	}
