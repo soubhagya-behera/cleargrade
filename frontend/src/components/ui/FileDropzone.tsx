@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { FileCheck2, FileSpreadsheet, X } from 'lucide-react';
 
 interface FileDropzoneProps {
@@ -16,6 +16,7 @@ function formatSize(bytes: number): string {
 }
 
 export function FileDropzone({ onFile, disabled = false, maxBytes, file = null, onRemove }: FileDropzoneProps) {
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [dragging, setDragging] = useState(false);
@@ -59,20 +60,21 @@ export function FileDropzone({ onFile, disabled = false, maxBytes, file = null, 
       >
         <input
           ref={inputRef}
+          id={inputId}
           type="file"
           accept=".csv,text/csv"
           aria-label="Choose CSV file"
           disabled={disabled}
           onChange={(event) => select(event.target.files?.[0])}
-          className="sr-only"
+          className="cg-dropzone-input"
         />
         {file ? (
           <>
-            <span className="cg-dropzone-icon">
+            <label htmlFor={inputId} className="cg-dropzone-icon">
               <FileCheck2 aria-hidden="true" className="size-6" />
-            </span>
-            <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-lake-700">File ready</p>
-            <p className="mt-1.5 max-w-full truncate px-2 text-[15px] font-bold text-navy-950">{file.name}</p>
+            </label>
+            <p className="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-lake-700"><label htmlFor={inputId}>File ready</label></p>
+            <p className="mt-1.5 max-w-full truncate px-2 text-[15px] font-bold text-navy-950"><label htmlFor={inputId}>{file.name}</label></p>
             <p className="mt-1 text-[12px] font-medium tabular-nums text-ink-500">{formatSize(file.size)}</p>
             <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
               <button
@@ -96,14 +98,14 @@ export function FileDropzone({ onFile, disabled = false, maxBytes, file = null, 
           </>
         ) : (
           <>
-            <span className="cg-dropzone-icon">
+            <label htmlFor={inputId} className="cg-dropzone-icon">
               <FileSpreadsheet aria-hidden="true" className="size-6" />
-            </span>
+            </label>
             <p className="mt-2 text-[15px] font-semibold leading-snug text-navy-950">
-              {dragging ? 'Release to import' : 'Drag and drop a CSV file here'}
+              <label htmlFor={inputId}>{dragging ? 'Release to import' : 'Drag and drop a CSV file here'}</label>
             </p>
             <p className="mt-1 text-[13px] leading-relaxed text-ink-500">
-              {dragging ? 'Your file will be checked against the CSV contract.' : 'or choose a file from your computer'}
+              <label htmlFor={inputId}>{dragging ? 'Your file will be checked against the CSV contract.' : 'or choose a file from your computer'}</label>
             </p>
             <button
               type="button"
