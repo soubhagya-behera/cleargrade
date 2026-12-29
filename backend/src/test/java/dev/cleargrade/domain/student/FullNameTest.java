@@ -15,6 +15,15 @@ class FullNameTest {
 	}
 
 	@Test
+	void normalizeWhitespaceTrimsAndCollapsesLikeNameValidation() {
+		assertEquals("Doe, Jane", FullName.normalizeWhitespace("  Doe,   Jane  "));
+		assertEquals("Doe, Jane", FullName.normalizeWhitespace("Doe,\tJane"));
+		assertEquals("Doe, Jane", FullName.normalizeWhitespace("Doe,\u3000Jane"));
+		// Non-breaking space is not Character.isWhitespace, so it is preserved — exactly as in validation.
+		assertEquals("Doe,\u00A0Jane", FullName.normalizeWhitespace("Doe,\u00A0Jane"));
+	}
+
+	@Test
 	void preservesUnicodeLettersAndCommas() {
 		assertEquals("Müller Patel", FullName.of("Müller Patel").value());
 		assertEquals("Patel, Sahil", FullName.of("Patel, Sahil").value());

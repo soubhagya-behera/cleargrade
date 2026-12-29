@@ -20,13 +20,22 @@ public final class FullName {
 		if (raw == null) {
 			throw new DomainValidationException("Full name is required");
 		}
-		String normalized = collapseWhitespace(raw.strip());
+		String normalized = normalizeWhitespace(raw);
 		int codePoints = normalized.codePointCount(0, normalized.length());
 		if (codePoints < MIN_CODE_POINTS || codePoints > MAX_CODE_POINTS) {
 			throw new DomainValidationException("Full name must contain 2 to 100 Unicode code points");
 		}
 		normalized.codePoints().forEach(FullName::requireAllowedCodePoint);
 		return new FullName(normalized);
+	}
+
+	/**
+	 * Trims surrounding whitespace and collapses each internal whitespace run to a single
+	 * ASCII space, using {@code Character.isWhitespace} semantics. Shared by name validation
+	 * and name search so both normalize identically.
+	 */
+	public static String normalizeWhitespace(String raw) {
+		return collapseWhitespace(raw.strip());
 	}
 
 	private static String collapseWhitespace(String text) {
