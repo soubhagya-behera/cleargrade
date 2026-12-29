@@ -9,7 +9,6 @@ import dev.cleargrade.application.exception.BatchNotFoundException;
 import dev.cleargrade.application.exception.CsvImportException;
 import dev.cleargrade.application.exception.DigestConflictException;
 import dev.cleargrade.application.exception.FileTooLargeException;
-import dev.cleargrade.application.exception.InvalidEncodingException;
 import dev.cleargrade.application.exception.InvalidFileTypeException;
 import dev.cleargrade.application.exception.InsightBatchNotCompletedException;
 import dev.cleargrade.application.exception.InsightCooldownException;
@@ -41,11 +40,6 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(CsvImportException.class)
 	public ResponseEntity<ErrorResponse> csvFailure(CsvImportException error, HttpServletRequest request) {
 		return response(HttpStatus.BAD_REQUEST, error.failureCode().name(), error.getMessage(), List.of(), request);
-	}
-
-	@ExceptionHandler(InvalidEncodingException.class)
-	public ResponseEntity<ErrorResponse> invalidEncoding(InvalidEncodingException error, HttpServletRequest request) {
-		return response(HttpStatus.BAD_REQUEST, "INVALID_ENCODING", error.getMessage(), List.of(), request);
 	}
 
 	@ExceptionHandler({ FileTooLargeException.class, MaxUploadSizeExceededException.class })

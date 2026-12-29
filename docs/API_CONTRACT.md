@@ -33,7 +33,7 @@ Only `/actuator/health` is exposed; all other Actuator endpoints are disabled (S
 
 Request: `multipart/form-data`, field name `file`, filename with `.csv` extension. Size limit: **configurable, default 10 MiB** (U-06).
 
-Flow (ARCHITECTURE.md §3–6): read upload bytes and reject non-UTF-8 → SHA-256 → digest lookup → reserve batch → parse → validate → accepted-only upsert → finalise. The controller reads the multipart bytes into memory (bounded by the configurable upload cap); no temporary file is created.
+Flow (ARCHITECTURE.md §3–6): read upload bytes → SHA-256 → digest lookup → reserve batch → parse (strict UTF-8 decoding during parser processing) → validate → accepted-only upsert → finalise. The controller reads the multipart bytes into memory (bounded by the configurable upload cap); no temporary file is created. UTF-8 validation is the parser's responsibility, after batch reservation: malformed UTF-8 therefore produces a retained `FAILED` batch (no student or row-error writes; `rows_read` remains `NULL`) and the `400 INVALID_ENCODING` response below.
 
 | Outcome | HTTP | Body |
 |---|---|---|
@@ -201,7 +201,7 @@ Marks are JSON numbers preserving submitted decimal precision within the configu
 | `MISSING_REQUIRED_COLUMNS` | 400 | Header lacks one or more required columns, or has duplicate columns |
 | `MALFORMED_CSV` | 400 | CSV cannot be parsed (for example, an unterminated quoted field); safe message only |
 | `EMPTY_FILE` | 400 | No header, or no data rows |
-| `INVALID_ENCODING` | 400 | Not decodable as UTF-8 |
+| `INVALID_ENCODING` | 400 | Not decodable as UTF-8; batch retained as `FAILED`, no student or row-error writes |
 | `INVALID_FILE_TYPE` | 415 | Missing `.csv` extension / wrong content type |
 | `FILE_TOO_LARGE` | 413 | Exceeds the configurable 10 MiB default |
 | `BATCH_PROCESSING` | 409 | Identical digest is active (`RECEIVED`/`PROCESSING`); includes `batchId` |
@@ -218,7 +218,7 @@ Row-level duplicates are reported only through `DUPLICATE_ID` in `import_row_err
 
 All responses use UTF-8. Dates are ISO-8601 (`YYYY-MM-DD`); timestamps are UTC ISO-8601. The application is consumed same-origin (nginx in Docker, the Vite proxy in native development); no separate CORS policy is configured. Error bodies never include secrets or logged PII bodies (SECURITY.md §5).
 
-Implementation notes (G4→G5): the configurable limit is `cleargrade.upload.max-file-size` (default `10485760` bytes = 10 MiB); it drives both `spring.servlet.multipart.max-file-size`/`max-request-size` and a controller-side guard. Non-UTF-8 payloads are rejected before parsing. `page` is 0-based; `size` is 1–100 (defaults 10 for import history, 50 for row errors, 25 for students). `sort` accepts only `studentId`, `fullName`, `gradeLevel` or `section` with `asc|desc`. Duplicate COMPLETED digests return `200` with `deduplicated: true`; active digests return `409 BATCH_PROCESSING`. No authentication is implemented (U-03): deployment is local/trusted only.
+Implementation notes (G4→G5): the configurable limit is `cleargrade.upload.max-file-size` (default `10485760` bytes = 10 MiB); it drives both `spring.servlet.multipart.max-file-size`/`max-request-size` and a controller-side guard. Non-UTF-8 payloads are rejected during parser processing, after batch reservation, so the batch is retained as `FAILED` with no student or row-error writes. `page` is 0-based; `size` is 1–100 (defaults 10 for import history, 50 for row errors, 25 for students). `sort` accepts only `studentId`, `fullName`, `gradeLevel` or `section` with `asc|desc`. Duplicate COMPLETED digests return `200` with `deduplicated: true`; active digests return `409 BATCH_PROCESSING`. No authentication is implemented (U-03): deployment is local/trusted only.
 
 ## 12. ClearGrade Intelligence (post-release)
 

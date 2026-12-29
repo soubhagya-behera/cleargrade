@@ -169,6 +169,37 @@ class RestApiIntegrationTest {
 	}
 
 	@Test
+	void malformedUtf8UploadReturns400InvalidEncodingAndRetainsFailedBatch() throws Exception {
+		byte[] prefix = (HEADER + "\nSTU001,Alice ").getBytes(StandardCharsets.UTF_8);
+		byte[] suffix = (" Smith,alice@example.com,2001-01-01,9,A,80,80,80,80,80\n")
+				.getBytes(StandardCharsets.UTF_8);
+		byte[] body = new byte[prefix.length + 1 + suffix.length];
+		System.arraycopy(prefix, 0, body, 0, prefix.length);
+		body[prefix.length] = (byte) 0xFF;
+		System.arraycopy(suffix, 0, body, prefix.length + 1, suffix.length);
+
+		this.mockMvc.perform(multipart("/api/imports").file(file("malformed.csv", body)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.code").value("INVALID_ENCODING"))
+				.andExpect(jsonPath("$.message").value("The file is not valid UTF-8 text"));
+
+		org.junit.jupiter.api.Assertions.assertEquals(1,
+				this.jdbc.queryForObject("SELECT COUNT(*) FROM import_batch", Integer.class));
+		org.junit.jupiter.api.Assertions.assertEquals("FAILED",
+				this.jdbc.queryForObject("SELECT status FROM import_batch WHERE id = 1", String.class));
+		org.junit.jupiter.api.Assertions.assertEquals(0,
+				this.jdbc.queryForObject("SELECT COUNT(*) FROM student", Integer.class));
+		org.junit.jupiter.api.Assertions.assertEquals(0,
+				this.jdbc.queryForObject("SELECT COUNT(*) FROM import_row_error", Integer.class));
+		org.junit.jupiter.api.Assertions.assertNull(
+				this.jdbc.queryForObject("SELECT rows_read FROM import_batch WHERE id = 1", Integer.class));
+
+		this.mockMvc.perform(get("/api/imports/1"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("FAILED"));
+	}
+
+	@Test
 	void wrongFileTypeAndOversizedUploadsReturn415And413() throws Exception {
 		this.mockMvc.perform(multipart("/api/imports").file(file("notes.txt", csv(VALID_ONE))))
 				.andExpect(status().isUnsupportedMediaType())
