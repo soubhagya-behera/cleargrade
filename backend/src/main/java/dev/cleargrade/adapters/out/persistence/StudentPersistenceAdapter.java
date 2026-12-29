@@ -21,6 +21,7 @@ import dev.cleargrade.application.model.StudentSearchCriteria;
 import dev.cleargrade.application.model.UpsertCounts;
 import dev.cleargrade.application.port.out.StudentOutputPort;
 import dev.cleargrade.application.port.out.StudentQueryPort;
+import dev.cleargrade.domain.student.FullName;
 import dev.cleargrade.domain.student.Student;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -129,7 +130,8 @@ public class StudentPersistenceAdapter implements StudentOutputPort, StudentQuer
 		List<Object> args = new ArrayList<>();
 		StringBuilder where = new StringBuilder(" WHERE 1=1");
 		if (criteria.query() != null && !criteria.query().isBlank()) {
-			String pattern = "%" + criteria.query().strip().toLowerCase(Locale.ROOT) + "%";
+			// Normalize exactly like stored full names so irregular query spacing still matches.
+			String pattern = "%" + FullName.normalizeWhitespace(criteria.query()).toLowerCase(Locale.ROOT) + "%";
 			where.append(" AND (UPPER(student_id) LIKE ? OR LOWER(full_name) LIKE ?)");
 			args.add(pattern.toUpperCase(Locale.ROOT));
 			args.add(pattern);

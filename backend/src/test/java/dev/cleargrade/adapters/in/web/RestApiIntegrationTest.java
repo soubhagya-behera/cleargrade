@@ -400,6 +400,27 @@ class RestApiIntegrationTest {
 	}
 
 	@Test
+	void studentSearchNormalizesQueryWhitespaceForCommaNamesImportedFromCsv() throws Exception {
+		byte[] body = csv("STU010,\"Doe, Jane\",jane.doe@example.com,2001-01-01,9,A,80,80,80,80,80");
+		this.mockMvc.perform(multipart("/api/imports").file(file("comma-name.csv", body)))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("COMPLETED"))
+				.andExpect(jsonPath("$.imported").value(1));
+
+		this.mockMvc.perform(get("/api/students/STU010"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.fullName").value("Doe, Jane"));
+
+		for (String query : new String[] {
+				"Doe, Jane", "Doe,  Jane", "Doe,\tJane", "  Doe,   Jane  ", "Doe,\u3000Jane", "doe, jane", "Doe" }) {
+			this.mockMvc.perform(get("/api/students").param("query", query))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.totalElements").value(1))
+					.andExpect(jsonPath("$.content[0].studentId").value("STU010"));
+		}
+	}
+
+	@Test
 	void studentReportReturnsDerivedGradingAndNotFound() throws Exception {
 		createStudents();
 
