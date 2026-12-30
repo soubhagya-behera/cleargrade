@@ -37,7 +37,7 @@ class ImportApplicationServiceUnitTest {
 		DomainValidationException original = new DomainValidationException("invalid counts");
 		IllegalStateException failureFinalisationError = new IllegalStateException("failure finalisation unavailable");
 		when(reservationTx.reserve(any())).thenReturn(1L);
-		doThrow(original).when(finalisationTx).process(anyLong(), anyList(), anyList(), anyInt(), any(Instant.class));
+		doThrow(original).when(finalisationTx).process(anyLong(), anyList(), anyList(), anyInt());
 		doThrow(failureFinalisationError).when(failureTx).markFailed(anyLong(), any(Instant.class));
 		ImportApplicationService service = new ImportApplicationService(
 				CLOCK, reservationTx, digestLookupTx, transitionTx, finalisationTx, failureTx,
