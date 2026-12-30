@@ -453,7 +453,7 @@ class RestApiIntegrationTest {
 						student("STU001", "Alice Smith", 9, 'A', "82"),
 						student("STU002", "Bob Jones", 10, 'B', "70"),
 						student("STU003", "Carol Lee", 9, 'A', "49.1")),
-				List.of(), 0, this.clock.instant());
+				List.of(), 0);
 	}
 
 	private static Student student(String id, String name, int grade, char section, String mark) {

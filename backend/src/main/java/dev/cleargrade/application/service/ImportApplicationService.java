@@ -65,9 +65,8 @@ public class ImportApplicationService {
 		try {
 			this.processingTransitionTx.markProcessing(batchId);
 			BatchSubmission submission = submissionSupplier.get();
-			Instant finishedAt = this.clock.instant();
 			return this.finalisationTx.process(batchId, submission.acceptedStudents(),
-					submission.rowErrors(), submission.rejectedRows(), finishedAt);
+					submission.rowErrors(), submission.rejectedRows());
 		}
 		catch (RuntimeException processingError) {
 			try {

@@ -1,5 +1,6 @@
 package dev.cleargrade.application.service;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
@@ -23,18 +24,20 @@ public class BatchFinalisationTx {
 	private final StudentOutputPort students;
 	private final ImportRowErrorOutputPort rowErrors;
 	private final ImportBatchOutputPort batches;
+	private final Clock clock;
 
 	public BatchFinalisationTx(StudentOutputPort students, ImportRowErrorOutputPort rowErrors,
-			ImportBatchOutputPort batches) {
+			ImportBatchOutputPort batches, Clock clock) {
 		this.students = students;
 		this.rowErrors = rowErrors;
 		this.batches = batches;
+		this.clock = clock;
 	}
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
 	public BatchImportResult process(long batchId, List<Student> acceptedStudents, List<RowError> errors,
-			int rejectedRows, Instant finishedAt) {
-		UpsertCounts upserts = this.students.upsertAll(acceptedStudents, batchId, finishedAt);
+			int rejectedRows) {
+		UpsertCounts upserts = this.students.upsertAll(acceptedStudents, batchId, this.clock.instant());
 		int errorCount = this.rowErrors.saveAll(errors, batchId);
 		long importedCount = (long) upserts.newCount() + upserts.changedCount() + upserts.unchangedCount();
 		long rowsRead = importedCount + rejectedRows;
@@ -48,6 +51,7 @@ public class BatchFinalisationTx {
 				upserts.unchangedCount(),
 				rejectedRows,
 				errorCount);
+		Instant finishedAt = this.clock.instant();
 		this.batches.complete(batchId, counts, finishedAt);
 		return new BatchImportResult(batchId, counts);
 	}

@@ -138,7 +138,7 @@ class ApplicationTransactionIntegrationTest {
 	@Test
 	void duplicateCompletedDigestIsDetected() {
 		long batchId = readyBatch(DIGEST);
-		this.finalisationTx.process(batchId, List.of(), List.of(), 0, this.clock.instant());
+		this.finalisationTx.process(batchId, List.of(), List.of(), 0);
 
 		assertThrows(DuplicateDigestException.class, () -> this.reservationTx.reserve(reservation(DIGEST)));
 		assertEquals(1, batchCount());
@@ -168,7 +168,7 @@ class ApplicationTransactionIntegrationTest {
 	@Test
 	void duplicateLookupSucceedsAfterFailedReservationRolledBack() {
 		long existingId = readyBatch(DIGEST);
-		this.finalisationTx.process(existingId, List.of(), List.of(), 0, this.clock.instant());
+		this.finalisationTx.process(existingId, List.of(), List.of(), 0);
 
 		DigestConflictException conflict = assertThrows(DigestConflictException.class,
 				() -> this.applicationService.importBatch(submission(DIGEST, List.of(), List.of(), 0)));
@@ -201,7 +201,7 @@ class ApplicationTransactionIntegrationTest {
 				rowError(5, RowErrorCode.INVALID_FORMAT, "science"),
 				rowError(6, RowErrorCode.WRONG_FIELD_COUNT, "(whole row)"));
 
-		BatchImportResult result = this.finalisationTx.process(batchId, accepted, errors, 1, this.clock.instant());
+		BatchImportResult result = this.finalisationTx.process(batchId, accepted, errors, 1);
 
 		assertEquals(new ImportCounts(3, 2, 0, 0, 1, 3), result.counts());
 		assertEquals("COMPLETED", statusOf(batchId));
@@ -259,7 +259,7 @@ class ApplicationTransactionIntegrationTest {
 	void concurrentUpsertsKeepOneCompleteVersionAndCorrectBatchIds() throws Exception {
 		long initialBatch = readyBatch("c".repeat(64));
 		Student initial = student("STU-001", "Alice Initial", "alice.initial@example.com", 9, 'A', "70.5");
-		this.finalisationTx.process(initialBatch, List.of(initial), List.of(), 0, this.clock.instant());
+		this.finalisationTx.process(initialBatch, List.of(initial), List.of(), 0);
 
 		long batchA = readyBatch("d".repeat(64));
 		long batchB = readyBatch("e".repeat(64));
@@ -275,7 +275,7 @@ class ApplicationTransactionIntegrationTest {
 				futures.add(pool.submit(() -> {
 					start.await();
 					return this.finalisationTx.process(submission.getKey(), List.of(submission.getValue()),
-							List.of(), 0, this.clock.instant());
+							List.of(), 0);
 				}));
 			}
 			start.countDown();

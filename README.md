@@ -22,8 +22,8 @@
 </p>
 
 <p>
-<img src="https://img.shields.io/badge/Backend_tests-293_passed%2C_1_skipped-2E7D32?style=flat-square" alt="Backend tests: 293 passed, 1 skipped" />
-<img src="https://img.shields.io/badge/Frontend_tests-77_passed-6D4AFF?style=flat-square" alt="Frontend tests: 77 passed" />
+<img src="https://img.shields.io/badge/Backend_tests-310_passed%2C_1_skipped-2E7D32?style=flat-square" alt="Backend tests: 310 passed, 1 skipped" />
+<img src="https://img.shields.io/badge/Frontend_tests-86_passed-6D4AFF?style=flat-square" alt="Frontend tests: 86 passed" />
 </p>
 
 <p>
@@ -558,10 +558,35 @@ See [Docker Quick Start](#docker-quick-start) for the container workflow and its
 
 ## 🧪 Testing and Quality
 
-- **Backend:** **294 tests total — 293 passed, 0 failures, 0 errors, 1 skipped** across **41 test classes**, per the latest Surefire reports. The skipped test is the opt-in `LiveGeminiSmokeTest`, which requires `CLEARGRADE_LIVE_GEMINI_SMOKE=true` **and** a user-supplied key.
-- **Frontend:** **77 tests** defined and passing across **11 test files** (Vitest + Testing Library), plus TypeScript check and Vite production build.
+- **Backend:** **311 tests total — 310 passed, 0 failures, 0 errors, 1 skipped** across **41 test classes**, per the latest Surefire reports (JDK 21; Testcontainers integration tests need a running Docker daemon). The skipped test is the opt-in `LiveGeminiSmokeTest`, which requires `CLEARGRADE_LIVE_GEMINI_SMOKE=true` **and** a user-supplied key.
+- **Frontend:** **86 tests** passing across **12 test files** (Vitest + Testing Library), plus TypeScript check and Vite production build.
+
+**Run everything (from the repository root):**
+
+```powershell
+# Windows — backend verify (JDK 21 + Docker), frontend tests/typecheck/build, Compose config, diff check:
+powershell -ExecutionPolicy Bypass -File scripts/test.ps1
+# macOS/Linux equivalent: bash scripts/test.sh
+
+# Individually:
+cd backend; $env:JAVA_HOME="C:\Program Files\Java\jdk-21.0.10"; .\mvnw.cmd -B verify   # Windows native; JAVA_HOME per LOCAL_RUN_GUIDE.md otherwise
+cd frontend; npm ci; npm test; npm run typecheck; npm run build
+docker compose up -d --build   # Docker stack (see Docker Quick Start); health at http://localhost:8080/actuator/health
+```
+
+**Where the critical tests live:**
+
+| Area | Backend (`backend/src/test/java/dev/cleargrade/`) | Frontend (`frontend/src/`) |
+|:---|:---|:---|
+| CSV parser / quoted fields / UTF-8 / physical lines | `adapters/in/csv/CommonsCsvFileParserTest`, `PhysicalLineNumberTest`, `PhysicalLineTrackingSpikeTest` | — |
+| Row validation / import correctness / benchmarks | `application/service/CsvRowValidatorTest`, `adapters/in/csv/CsvImportIntegrationTest`, `CsvImportBenchmarkTest`, `ApplicationTransactionIntegrationTest` | `features/import/ImportPage.test.tsx`, `components/ui/FileDropzone.test.tsx` (clickable dropzone) |
+| Student search / directory / report | `adapters/in/web/RestApiIntegrationTest` (`GET /api/students`) | `features/students/StudentDirectoryPage.test.tsx`, `StudentReportFinder.test.tsx`, `StudentReportPage.test.tsx` |
+| Import history / refresh restoration / CSV downloads | `RestApiIntegrationTest`, `ImportCsvExportServiceTest` | `features/import/ImportHistory.test.tsx`, `ImportPage.test.tsx` |
+| Domain rules (names, marks, grades) | `domain/student/*Test`, `domain/grading/GradingPolicyTest` | — |
+
+There is no separate browser/E2E runner in this repo; browser-facing flows (upload, results, refresh restoration via `lastImportBatch`, search) are covered by the Vitest/Testing Library component tests above plus the Docker stack smoke check (`docker compose up -d --build`, then open <http://localhost:3000>).
 - **Integration coverage:** Testcontainers PostgreSQL 16 backs migration, persistence, T1–T4 transaction, REST API and benchmark tests. Mock HTTP servers capture real Gemini/Ollama request bytes for protocol and PII-sentinel assertions.
-- **Genuine benchmark evidence:** the latest `CsvImportBenchmarkTest` Surefire report records **131 ms** for the small fixture and **3,334 ms** for the 5,000-row fixture, with exact counts **25 / 16 / 9** and **5,000 / 4,685 / 315 rejected / 348 occurrences** (JDK 21.0.10, PostgreSQL 16 / `postgres:16-alpine`). Timings are **environment-dependent observations from one run, not guaranteed performance or acceptance thresholds**; the counts are deterministic regression fixtures. Earlier runs measured 163/5,407 ms, 158/4,291 ms and 130/3,892 ms — historical observations, not current results.
+- **Genuine benchmark evidence:** the latest `CsvImportBenchmarkTest` Surefire report records **167 ms** for the small fixture and **4,695 ms** for the 5,000-row fixture, with exact counts **25 / 16 / 9** and **5,000 / 4,685 / 315 rejected / 348 occurrences** (JDK 21.0.10, PostgreSQL 16 / `postgres:16-alpine`). Timings are **environment-dependent observations from one run, not guaranteed performance or acceptance thresholds**; the counts are deterministic regression fixtures. Earlier runs measured 201/4,459 ms, 131/3,334 ms, 163/5,407 ms, 158/4,291 ms and 130/3,892 ms — historical observations, not current results.
 - **Verification status:** verified by automated tests are the Gemini/Ollama mock-provider contract, routing, sanitized failure telemetry, privacy-safe aggregate payloads, strict explanation validation and the offline `RULE_BASED` deterministic fallback. Historical browser runs used synthetic data; a verified valid end-to-end local Ollama report after the parser hardening is **not** claimed. A real-key browser attempt reached Gemini and received an upstream HTTP 5xx, so the chain fell through to Ollama — evidence of fallback only, **not** successful live Gemini generation. No live AI report is claimed as verified; the CI badge reports `main` only and branch verification is recorded here. No OWASP dependency-check scan is configured in CI, so a backend dependency vulnerability scan has not been verified.
 
 <a id="security-and-privacy"></a>
